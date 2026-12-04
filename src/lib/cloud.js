@@ -32,12 +32,18 @@ export function friendlyError(error) {
   if (/Invalid login credentials/i.test(message)) return '이메일 또는 비밀번호가 올바르지 않아요.';
   if (/Email not confirmed/i.test(message)) return '가입 확인 메일을 먼저 확인해 주세요.';
   if (/Email address not authorized|email_address_not_authorized/i.test(message)) return 'Supabase 기본 이메일 서버는 해당 프로젝트 팀원에게만 메일을 보낼 수 있어요. 팀 초대 또는 SMTP 설정이 필요합니다.';
+  if (/people_nickname_unique_idx/.test(message)) return '이미 사용 중인 닉네임이에요. 다른 이름을 골라 주세요.';
+  if (/AREA_NOT_VERIFIED/.test(message)) return '먼저 위치를 인증해 주세요. 인증은 30일 동안 유지돼요.';
+  if (/NICKNAME_REQUIRED/.test(message)) return '마이에서 나만의 닉네임을 먼저 정해 주세요.';
   if (/UNIVERSITY_NOT_VERIFIED/.test(message)) return '대학 인증이 승인된 뒤에 이용할 수 있어요.';
   if (/relation .* does not exist|Could not find the table|Could not find the function|schema cache|Bucket not found/i.test(message)) {
     return '데이터베이스 설정이 아직 완료되지 않았어요. README의 SQL 설치 단계를 확인해 주세요.';
   }
   return message;
 }
+
+// True when the server has not applied the SQL file that adds this function yet.
+const isMissingFunction = (result) => result.error?.code === 'PGRST202';
 
 // Tables and columns added by the later SQL files: login keeps working on a database that has not applied them yet.
 function unpackOptional(result) {
@@ -55,6 +61,7 @@ export function toProfile(row) {
     intro: row.intro || '',
     interests: row.interests || [],
     style: row.travel_style || [],
+    avatarPath: row.avatar_path || '',
   } : null;
 }
 
@@ -204,32 +211,54 @@ function toListing(row) {
     handoffDate: row.handoff_date || '',
     handoffNote: row.handoff_note || '',
     canHold: Boolean(row.can_hold),
+    placeName: row.place_name || '',
+    placeLat: row.place_lat ?? null,
+    placeLng: row.place_lng ?? null,
+    createdAt: row.created_at,
     time: new Date(row.created_at).toLocaleDateString('ko-KR'),
   };
 }
 
 export async function loadListings() {
-  const data = unpack(await supabase.from('market_listings').select('*').order('created_at', { ascending: false }).limit(100));
-  return (data || []).map(toListing);
+  const data = unpack(await supabase.from('market_listings').select('*').order('created_at', { ascending: false }).limit(200));
+  // Unfinished items (no photo yet) are only visible to their seller, and not worth showing even there.
+  return (data || []).filter((row) => row.published !== false).map(toListing);
 }
 
+// Makes a hidden draft: it only becomes visible through publishListing, once its photo is stored.
 export async function createListing(listing) {
-  return unpack(await supabase.rpc('create_market_listing', {
-    p_title: listing.title,
-    p_description: listing.description,
-    p_price_text: listing.priceText,
-    p_category: listing.category,
+  return unpack(await supabase.rpc('create_market_item', {
+    p_title: listing.title, p_description: listing.description, p_price_text: listing.priceText, p_category: listing.category,
+    p_place_name: listing.placeName, p_place_lat: listing.placeLat, p_place_lng: listing.placeLng,
+    p_handoff_date: listing.handoffDate || null, p_handoff_note: listing.handoffNote || '', p_can_hold: Boolean(listing.canHold),
   }));
 }
 
-// Listings are created with the existing verified-user RPC before optional metadata is saved.
-// The seller-only RLS policy and column grants protect these later updates.
-export async function updateListingHandoff(listingId, details) {
-  unpack(await supabase.from('market_listings').update({
-    handoff_date: details.handoffDate || null,
-    handoff_note: String(details.handoffNote || '').slice(0, 250),
-    can_hold: Boolean(details.canHold),
-  }).eq('id', listingId));
+export async function publishListing(listingId) {
+  unpack(await supabase.rpc('publish_market_item', { p_listing_id: listingId }));
+}
+
+export async function deleteListing(listingId) {
+  const path = unpack(await supabase.rpc('delete_market_item', { p_listing_id: listingId }));
+  if (!path) return;
+  const { error } = await supabase.storage.from('market-photos').remove([path]);
+  if (error) console.warn('Photo cleanup failed:', error.message);
+}
+
+export async function loadMarketArea(userId) {
+  const row = unpackOptional(await supabase.from('market_areas').select('label,lat,lng,verified_at').eq('user_id', userId).maybeSingle());
+  if (!row) return null;
+  const days = (Date.now() - new Date(row.verified_at).getTime()) / 86400000;
+  return { label: row.label, lat: row.lat, lng: row.lng, expired: days > 30 };
+}
+
+export async function verifyMarketArea(position, label) {
+  unpack(await supabase.rpc('verify_market_area', { p_lat: position.lat, p_lng: position.lng, p_accuracy: position.accuracy, p_label: label }));
+}
+
+export async function loadChatListing(conversationId) {
+  const row = unpack(await supabase.from('market_conversations').select('listing_id').eq('id', conversationId).maybeSingle());
+  return row ? row.listing_id : null;
 }
 
 export async function uploadListingPhoto(listingId, userId, base64Image) {
@@ -315,10 +344,42 @@ export async function leaveOpenChatRoom(roomId) {
   unpack(await supabase.rpc('leave_open_chat_room', { p_room_id: roomId }));
 }
 
-export async function loadOpenChatMessages(roomId) {
+// personId is empty for anonymous messages: the server never sends who wrote them.
+export async function loadOpenChatMessages(roomId, userId) {
+  const result = await supabase.rpc('list_open_chat_messages', { p_room_id: roomId });
+  if (!isMissingFunction(result)) {
+    return (unpack(result) || []).map((row) => ({
+      id: row.id, body: row.body, senderNickname: row.nickname, anonymous: row.anonymous, memberNo: row.member_no,
+      personId: row.user_id || null, senderId: row.is_mine ? userId : row.user_id || 'member-' + row.member_no,
+    }));
+  }
   const data = unpack(await supabase.from('open_chat_messages').select('id,sender_id,sender_nickname,body')
     .eq('room_id', roomId).order('created_at', { ascending: false }).limit(500));
   return (data || []).reverse().map((row) => ({ id: row.id, senderId: row.sender_id, senderNickname: row.sender_nickname, body: row.body }));
+}
+
+export async function getOpenChatIdentity(roomId) {
+  const result = await supabase.rpc('get_open_chat_identity', { p_room_id: roomId });
+  if (isMissingFunction(result)) return null;
+  return unpack(result)?.[0] || null;
+}
+
+export async function setOpenChatIdentity(roomId, anonymous) {
+  return unpack(await supabase.rpc('set_open_chat_identity', { p_room_id: roomId, p_anonymous: anonymous }));
+}
+
+export async function setOpenChatHandleBlock(roomId, memberNo, blocked) {
+  unpack(await supabase.rpc('set_open_chat_handle_block', { p_room_id: roomId, p_member_no: memberNo, p_blocked: blocked }));
+}
+
+export async function loadOpenChatHandleBlocks(roomId) {
+  const result = await supabase.rpc('list_open_chat_handle_blocks', { p_room_id: roomId });
+  if (isMissingFunction(result)) return [];
+  return (unpack(result) || []).map((row) => ({ blockedId: 'member-' + row.member_no, memberNo: row.member_no, nickname: '익명' + row.member_no }));
+}
+
+export async function startRoomDirectChat(messageId) {
+  return unpack(await supabase.rpc('start_room_direct_chat', { p_message_id: messageId }));
 }
 
 export async function sendOpenChatMessage(roomId, body) {
@@ -384,11 +445,36 @@ export async function loadDirectChats() {
   const data = unpack(await supabase.rpc('list_direct_chats'));
   return (data || []).map((row) => ({
     id: row.id, otherId: row.other_id, otherNickname: row.other_nickname, lastBody: row.last_body || '',
+    myLabel: row.my_label || '', anonymous: Boolean(row.is_anonymous),
     time: new Date(row.last_at).toLocaleDateString('ko-KR'),
   }));
 }
 
-export async function loadDirectMessages(conversationId) {
+// Everything for the chat tab, newest first. lastAt is the server's own time, so it can be compared safely.
+export async function loadMyChats(userId) {
+  const result = await supabase.rpc('list_my_chats');
+  if (!isMissingFunction(result)) {
+    return (unpack(result) || []).map((row) => ({
+      key: row.kind + ':' + row.id, kind: row.kind, id: row.id, title: row.title, subtitle: row.subtitle || '', lastBody: row.last_body || '',
+      lastIsMine: row.last_is_mine, lastAt: row.last_at, otherId: row.other_id, myLabel: row.my_label || '', anonymous: Boolean(row.is_anonymous),
+      memberCount: Number(row.member_count), country: row.country || '', city: row.city || '',
+    }));
+  }
+  // Older server: the same chats without their last message.
+  const [direct, market, rooms] = await Promise.all([loadDirectChats(), loadChats(userId), loadOpenChatRooms()]);
+  const base = { lastIsMine: true, lastAt: '', myLabel: '', anonymous: false, memberCount: 2, country: '', city: '', subtitle: '', lastBody: '' };
+  return [
+    ...direct.map((chat) => ({ ...base, ...chat, key: 'direct:' + chat.id, kind: 'direct', title: chat.otherNickname })),
+    ...market.map((chat) => ({ ...base, key: 'market:' + chat.id, kind: 'market', id: chat.id, title: chat.otherNickname, subtitle: chat.listingTitle })),
+    ...rooms.filter((room) => room.isMember).map((room) => ({ ...base, key: 'room:' + room.id, kind: 'room', id: room.id, title: room.title, memberCount: room.memberCount, country: room.country, city: room.city })),
+  ];
+}
+
+export async function loadDirectMessages(conversationId, userId, otherId) {
+  const result = await supabase.rpc('list_direct_messages', { p_conversation_id: conversationId });
+  if (!isMissingFunction(result)) {
+    return (unpack(result) || []).map((row) => ({ id: row.id, body: row.body, senderId: row.is_mine ? userId : otherId || 'other' }));
+  }
   const data = unpack(await supabase.from('direct_messages').select('id,sender_id,body,created_at')
     .eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(500));
   return (data || []).reverse().map((row) => ({ id: row.id, senderId: row.sender_id, body: row.body }));
@@ -396,6 +482,14 @@ export async function loadDirectMessages(conversationId) {
 
 export async function sendDirectMessage(conversationId, body) {
   unpack(await supabase.rpc('send_direct_message', { p_conversation_id: conversationId, p_body: body }));
+}
+
+export async function setDirectBlock(conversationId, blocked) {
+  unpack(await supabase.rpc('set_direct_block', { p_conversation_id: conversationId, p_blocked: blocked }));
+}
+
+export async function isDirectBlocked(conversationId) {
+  return unpack(await supabase.rpc('is_direct_blocked', { p_conversation_id: conversationId }));
 }
 
 export async function reportDirectMessage(messageId, reason) {
@@ -428,6 +522,68 @@ export async function loadCheckinBlocks(roomKeyText) {
   return (data || []).map((row) => ({ blockedId: row.alias, nickname: '익명' + row.alias }));
 }
 
+function toPerson(row) {
+  return {
+    id: row.user_id,
+    nickname: row.nickname,
+    universityId: row.university_id || '',
+    universityName: row.university_name || '',
+    city: row.city || '',
+    country: row.country || '',
+    countryCode: row.country_code || '',
+    semester: row.year && row.term ? row.year + '년 ' + row.term : '',
+    homeUniversity: row.home_university || '',
+    showHomeUniversity: Boolean(row.home_university),
+    intro: row.intro || '',
+    interests: row.interests || [],
+    style: row.travel_style || [],
+    latitude: row.latitude == null ? null : Number(row.latitude),
+    longitude: row.longitude == null ? null : Number(row.longitude),
+  };
+}
+
+// Looks across every country and term, unlike loadPeople.
+export async function searchPeople(query) {
+  return (unpack(await supabase.rpc('search_people', { p_query: query })) || [])
+    .map((row) => ({ ...toPerson(row), isPublic: row.is_public !== false, fromSearch: true }));
+}
+
+// Someone met in a room or a listing. A private profile comes back with the nickname only.
+const avatarUrl = (path) => (path ? supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl : '');
+
+// { userId: url } for the people whose photo this account may see.
+export async function loadAvatars(userIds) {
+  const result = await supabase.rpc('list_avatars', { p_user_ids: userIds });
+  if (isMissingFunction(result)) return {};
+  return Object.fromEntries((unpack(result) || []).map((row) => [row.user_id, avatarUrl(row.avatar_path)]));
+}
+
+export async function saveAvatar(userId, base64Image, oldPath) {
+  const bytes = decode(base64Image);
+  if (bytes.byteLength > 5 * 1024 * 1024) throw new Error('사진은 5MB 이하로 골라 주세요.');
+  const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 11)}.jpg`;
+  const storage = supabase.storage.from('avatars');
+  unpack(await storage.upload(path, bytes, { contentType: 'image/jpeg', cacheControl: '3600', upsert: false }));
+  const { error } = await supabase.from('people_profiles').update({ avatar_path: path }).eq('user_id', userId);
+  if (error) { await storage.remove([path]).catch(() => {}); throw error; }
+  if (oldPath) await storage.remove([oldPath]).catch(() => {});
+  return { path, url: avatarUrl(path) };
+}
+
+export async function removeAvatar(userId, oldPath) {
+  unpack(await supabase.from('people_profiles').update({ avatar_path: null }).eq('user_id', userId));
+  if (oldPath) await supabase.storage.from('avatars').remove([oldPath]).catch(() => {});
+}
+
+export async function getPerson(userId) {
+  const row = unpack(await supabase.rpc('get_person', { p_user_id: userId }))?.[0];
+  return row ? { ...toPerson(row), isPublic: row.is_public } : null;
+}
+
+export async function isNicknameAvailable(nickname) {
+  return unpack(await supabase.rpc('is_nickname_available', { p_nickname: nickname }));
+}
+
 export async function loadPeople(info) {
   if (!info?.countryCode) return [];
   const match = info.semester.match(/^(\d{4})년\s(.+)$/);
@@ -437,23 +593,7 @@ export async function loadPeople(info) {
     p_year: Number(match[1]),
     p_term: match[2],
   }));
-  return (records || []).map((row) => ({
-    id: row.user_id,
-    nickname: row.nickname,
-    universityId: row.university_id,
-    universityName: row.university_name,
-    city: row.city,
-    country: row.country,
-    countryCode: row.country_code,
-    semester: row.year + '년 ' + row.term,
-    homeUniversity: row.home_university || '',
-    showHomeUniversity: Boolean(row.home_university),
-    intro: row.intro || '',
-    interests: row.interests || [],
-    style: row.travel_style || [],
-    latitude: row.latitude == null ? null : Number(row.latitude),
-    longitude: row.longitude == null ? null : Number(row.longitude),
-  }));
+  return (records || []).map(toPerson);
 }
 
 export async function loadPosts(exchangeInfo = null, scope = 'all', selectedSemester = undefined) {

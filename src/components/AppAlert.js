@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert as NativeAlert, Modal, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { COLORS } from '../theme';
+import { Alert as NativeAlert, Modal, Platform, Text, TouchableOpacity, View } from 'react-native';
+import { COLORS, themedStyles } from '../theme';
 
 // react-native-web's Alert.alert does nothing, so the web shows its own dialog through AppAlertHost.
 // iOS and Android keep the system alert.
@@ -62,7 +62,7 @@ export function AppAlertHost() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: { width: '100%', maxWidth: 380, backgroundColor: COLORS.surface, borderColor: COLORS.line, borderWidth: 1, borderRadius: 20, padding: 20 },
   title: { color: COLORS.text, fontSize: 17, fontWeight: '800' },
@@ -72,4 +72,4 @@ const styles = StyleSheet.create({
   buttonText: { color: COLORS.text, fontSize: 14, fontWeight: '700' },
   buttonTextPrimary: { color: COLORS.onAccent },
   buttonTextCancel: { color: COLORS.subtext },
-});
+}));

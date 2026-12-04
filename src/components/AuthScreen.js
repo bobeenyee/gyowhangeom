@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator, Alert, KeyboardAvoidingView, Platform, SafeAreaView,
-  ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ScrollView, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { supabase, friendlyError } from '../lib/cloud';
-import { COLORS } from '../theme';
+import { COLORS, themedStyles } from '../theme';
 
 
 export function AuthScreen() {
@@ -53,7 +53,7 @@ export function AuthScreen() {
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text style={styles.brand}>교환점.</Text>
+          <Text style={styles.brand}>교환점<Text style={styles.brandDot}>.</Text></Text>
           <Text style={styles.headline}>{registering ? '새 계정 만들기' : '로그인'}</Text>
           <Text style={styles.helper}>친구와 커뮤니티 글, 파견 정보, 체크인을 실제로 공유해요.</Text>
           <Text style={styles.fieldLabel}>이메일</Text>
@@ -87,7 +87,7 @@ export function SetupScreen({ onPreview }) {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={[styles.content, { justifyContent: 'center', flex: 1 }]}>
-        <Text style={styles.brand}>교환점.</Text>
+        <Text style={styles.brand}>교환점<Text style={styles.brandDot}>.</Text></Text>
         <Text style={styles.headline}>데이터베이스 연결 전이에요</Text>
         <Text style={styles.helper}>
           실제 회원가입과 데이터 공유를 사용하려면 Supabase 프로젝트를 만들고 README 안내대로 .env와 SQL을 설정해야 해요.
@@ -101,10 +101,11 @@ export function SetupScreen({ onPreview }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   screen: { flex: 1, backgroundColor: COLORS.background },
   content: { paddingHorizontal: 24, paddingVertical: 36, flexGrow: 1 },
-  brand: { color: COLORS.accent, fontSize: 28, fontWeight: '900', marginBottom: 42 },
+  brand: { color: COLORS.text, fontSize: 28, fontWeight: '900', marginBottom: 42 },
+  brandDot: { color: COLORS.accent },
   headline: { color: COLORS.text, fontSize: 26, fontWeight: '800', marginBottom: 14 },
   helper: { fontSize: 15, lineHeight: 23, color: COLORS.subtext, marginBottom: 28 },
   fieldLabel: { marginBottom: 8, fontSize: 14, color: COLORS.text, fontWeight: '700' },
@@ -114,8 +115,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center', marginTop: 20, marginBottom: 12 },
   buttonLabel: { fontSize: 16, fontWeight: '800', color: COLORS.onAccent },
   toggle: { alignItems: 'center', padding: 18 },
-  toggleLabel: { color: COLORS.accent, fontWeight: '700' },
+  toggleLabel: { color: COLORS.accentText, fontWeight: '700' },
   error: { color: COLORS.error, backgroundColor: COLORS.errorSurface, borderRadius: 12, padding: 11, fontSize: 13, marginBottom: 12, lineHeight: 19 },
-  notice: { color: COLORS.accent, backgroundColor: COLORS.surface, borderRadius: 12, padding: 11, fontSize: 13, lineHeight: 20, marginBottom: 12 },
+  notice: { color: COLORS.accentText, backgroundColor: COLORS.surface, borderRadius: 12, padding: 11, fontSize: 13, lineHeight: 20, marginBottom: 12 },
   disclaimer: { marginTop: 18, lineHeight: 20, color: COLORS.subtext, fontSize: 12 },
-});
+}));

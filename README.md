@@ -33,6 +33,10 @@ npx expo start --web
 - [x] 2. [market_photo_handoff.sql](supabase/market_photo_handoff.sql): 중고거래 사진·인계 정보
 - [x] 3. [friends_messages.sql](supabase/friends_messages.sql): 친구추가·1:1 메시지
 - [x] 4. [checkin_chat.sql](supabase/checkin_chat.sql): 체크인 방 익명 대화
+- [x] 5. [nickname_search.sql](supabase/nickname_search.sql): 겹치지 않는 닉네임·닉네임 검색
+- [x] 6. [chat_identity.sql](supabase/chat_identity.sql): 단톡방 닉네임/익명 선택, 프로필에서 1:1 채팅 (적용 후 open_chat·chat_moderation·friends_messages를 다시 실행하지 않기)
+- [ ] 7. [market_location.sql](supabase/market_location.sql): 중고거래 위치 인증·사진 필수·거래 장소 (적용하면 예전 앱에서는 물건을 올릴 수 없음)
+- [ ] 8. [profile_photos.sql](supabase/profile_photos.sql): 프로필 사진, 단톡방 기본 익명
 
 ### 합치기 전에 확인할 것
 

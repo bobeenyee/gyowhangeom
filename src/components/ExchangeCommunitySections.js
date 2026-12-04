@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { COLORS } from '../theme';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { COLORS, themedStyles } from '../theme';
 
 // Existing post categories: no DB migration or changes to the friend's post format.
 export const COMMUNITY_BOARDS = [
@@ -168,12 +168,32 @@ export function HomeCommunitySection({
     ? [...posts].sort((a, b) => (b.comments?.length || 0) - (a.comments?.length || 0)).slice(0, 3)
     : posts.slice(0, 3);
 
+  const favoriteBoards = COMMUNITY_BOARDS.filter((board) => (favorites || []).includes(board.key));
+
   return (
     <View style={styles.homeCommunity}>
-      <FavoriteBoardSection favorites={favorites} onToggle={onToggleFavorite} onOpen={onOpenBoard} compact />
+      <View style={styles.homeCard}>
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionTitle}>즐겨찾는 게시판</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={onAllPosts} style={styles.editAction}>
+            <Text style={styles.editText}>더 보기 ›</Text>
+          </TouchableOpacity>
+        </View>
+        {favoriteBoards.length === 0 && <Text style={styles.empty}>즐겨찾기가 비어 있어요. 게시판 탭에서 추가해 보세요.</Text>}
+        {favoriteBoards.map((board, i) => {
+          const latest = posts.find((post) => post.category === board.key);
+          return (
+            <TouchableOpacity key={board.key} accessibilityRole="button" accessibilityLabel={board.label + ' 게시판 열기'} activeOpacity={0.78}
+              onPress={() => onOpenBoard(board.key)} style={[styles.boardRow, i < favoriteBoards.length - 1 && styles.postRowBorder]}>
+              <Text style={styles.boardRowName} numberOfLines={1}>{board.label}</Text>
+              <Text style={styles.boardRowLatest} numberOfLines={1}>{latest ? latest.title : '아직 올라온 글이 없어요'}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
       <View style={styles.sectionHead}>
         <View>
-          <Text style={styles.sectionTitle}>{hasReplies ? '◈ 댓글 많은 이야기' : '◈ 새로 올라온 이야기'}</Text>
+          <Text style={styles.sectionTitle}>{hasReplies ? '댓글 많은 이야기' : '새로 올라온 이야기'}</Text>
           <Text style={styles.sectionSub}>{preview ? '화면 확인용 예시 게시글' : '현재 선택한 지역·학기 기준'}</Text>
         </View>
         <TouchableOpacity accessibilityRole="button" onPress={onAllPosts} style={styles.editAction}>
@@ -189,53 +209,57 @@ export function HomeCommunitySection({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   homeCommunity: { marginBottom: 22 },
+  homeCard: { borderRadius: 16, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.surface, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6, marginBottom: 16 },
+  boardRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  boardRowName: { width: 76, color: COLORS.text, fontSize: 14, fontWeight: '700' },
+  boardRowLatest: { flex: 1, color: COLORS.muted, fontSize: 13 },
   section: { marginBottom: 22 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 12 },
   sectionTitle: { color: COLORS.text, fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   sectionSub: { color: COLORS.subtext, fontSize: 11, marginTop: 5 },
   editAction: { paddingHorizontal: 8, paddingVertical: 8 },
-  editText: { color: COLORS.accent, fontSize: 12, fontWeight: '700' },
+  editText: { color: COLORS.accentText, fontSize: 12, fontWeight: '700' },
   boardGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   boardTile: { width: '48%', minHeight: 78, flexGrow: 1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.surface, padding: 13, justifyContent: 'center' },
   boardTileCompact: { minHeight: 76 },
-  boardTileChosen: { borderColor: COLORS.accent },
+  boardTileChosen: { borderColor: COLORS.accentText },
   boardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
   boardTitle: { flex: 1, fontSize: 13, fontWeight: '800', color: COLORS.text },
   boardHint: { color: COLORS.subtext, fontSize: 10, marginTop: 6 },
   star: { color: COLORS.muted, fontSize: 17 },
-  starSelected: { color: COLORS.accent },
+  starSelected: { color: COLORS.accentText },
   empty: { fontSize: 12, lineHeight: 20, color: COLORS.subtext, padding: 18 },
   selectorBlock: { backgroundColor: COLORS.surface, borderColor: COLORS.line, borderWidth: 1, borderRadius: 18, padding: 16, marginBottom: 24 },
-  selectorEyebrow: { color: COLORS.accent, fontWeight: '800', fontSize: 11 },
+  selectorEyebrow: { color: COLORS.accentText, fontWeight: '800', fontSize: 11 },
   selectorTitle: { color: COLORS.text, fontSize: 20, fontWeight: '800', marginTop: 6 },
   selectorSub: { color: COLORS.subtext, fontSize: 12, marginTop: 6 },
   areaTabs: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: COLORS.line, marginTop: 18 },
   areaTab: { flex: 1, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  areaTabActive: { borderBottomColor: COLORS.accent },
+  areaTabActive: { borderBottomColor: COLORS.accentText },
   areaTabText: { color: COLORS.subtext, fontSize: 13, fontWeight: '700' },
-  areaTabTextActive: { color: COLORS.accent, fontWeight: '800' },
+  areaTabTextActive: { color: COLORS.accentText, fontWeight: '800' },
   selectorHelp: { marginTop: 10, fontSize: 11, color: COLORS.subtext, lineHeight: 18 },
   semesterToggle: { marginTop: 14, backgroundColor: COLORS.input, borderRadius: 12, borderWidth: 1, borderColor: COLORS.line, padding: 12, flexDirection: 'row', alignItems: 'center' },
   semesterKicker: { color: COLORS.subtext, fontSize: 10 },
   semesterCurrent: { color: COLORS.text, fontSize: 14, fontWeight: '800', marginTop: 3 },
-  semesterArrow: { color: COLORS.accent, fontSize: 12, fontWeight: '700' },
+  semesterArrow: { color: COLORS.accentText, fontSize: 12, fontWeight: '700' },
   semesterChoices: { paddingTop: 10, paddingBottom: 3, gap: 8, flexDirection: 'row' },
   semesterChip: { paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1, borderColor: COLORS.line, borderRadius: 20 },
-  semesterChipActive: { borderColor: COLORS.accent, backgroundColor: COLORS.accentSoft },
+  semesterChipActive: { borderColor: COLORS.accentText, backgroundColor: COLORS.accentSoft },
   semesterChipText: { color: COLORS.subtext, fontSize: 11, fontWeight: '700' },
-  semesterChipTextActive: { color: COLORS.accent },
+  semesterChipTextActive: { color: COLORS.accentText },
   scopeNotice: { color: COLORS.muted, fontSize: 10, marginTop: 10 },
   postsCard: { borderRadius: 16, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.surface, paddingHorizontal: 14, overflow: 'hidden' },
   postRow: { paddingVertical: 13, minHeight: 99 },
   postRowBorder: { borderBottomWidth: 1, borderBottomColor: COLORS.line },
   postTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 },
-  postBoard: { color: COLORS.accent, fontSize: 11, fontWeight: '700' },
+  postBoard: { color: COLORS.accentText, fontSize: 11, fontWeight: '700' },
   postTime: { color: COLORS.muted, fontSize: 10 },
   postTitle: { color: COLORS.text, fontSize: 14, lineHeight: 20, fontWeight: '800' },
   postExcerpt: { color: COLORS.subtext, fontSize: 12, marginTop: 3, lineHeight: 18 },
   postBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 },
   postPlace: { color: COLORS.muted, fontSize: 10, flex: 1 },
-  postReplies: { color: COLORS.accent, fontSize: 11, fontWeight: '700' },
-});
+  postReplies: { color: COLORS.accentText, fontSize: 11, fontWeight: '700' },
+}));

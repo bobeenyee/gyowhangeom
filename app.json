@@ -4,7 +4,7 @@
     "slug": "gyohwanjeom",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.bobeenyee.gyohwanjeom"
@@ -20,6 +20,14 @@
       "bundler": "metro",
       "output": "single"
     },
-    "backgroundColor": "#000000"
+    "backgroundColor": "#FFFFFF",
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "중고거래에서 내 주변 물건을 보여 주기 위해 위치를 사용해요."
+        }
+      ]
+    ]
   }
 }

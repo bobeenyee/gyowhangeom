@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { COLORS } from '../theme';
+import { ActivityIndicator, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { COLORS, themedStyles } from '../theme';
 import { friendlyError } from '../lib/cloud';
 
 const REASONS = [
@@ -100,7 +100,7 @@ export function ChatSafetyPanel({
               </>
             )}
           </ScrollView>
-          {busy && <ActivityIndicator color={COLORS.accent} style={{ marginBottom: 12 }} />}
+          {busy && <ActivityIndicator color={COLORS.accentText} style={{ marginBottom: 12 }} />}
           {!!error && <Text style={styles.error}>{error}</Text>}
         </View>
       </View>
@@ -108,21 +108,21 @@ export function ChatSafetyPanel({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { width: '100%', maxWidth: 460, maxHeight: '85%', borderRadius: 18, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.surface, padding: 20 },
   heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
   title: { color: COLORS.text, fontSize: 18, fontWeight: '800' },
-  close: { color: COLORS.accent, fontSize: 14, fontWeight: '700', padding: 6 },
+  close: { color: COLORS.accentText, fontSize: 14, fontWeight: '700', padding: 6 },
   contents: { flexGrow: 0 },
   helper: { color: COLORS.subtext, fontSize: 13, lineHeight: 19, marginBottom: 12 },
   message: { backgroundColor: COLORS.input, borderColor: COLORS.line, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 16 },
-  sender: { color: COLORS.accent, fontWeight: '700', marginBottom: 6, fontSize: 13 },
+  sender: { color: COLORS.accentText, fontWeight: '700', marginBottom: 6, fontSize: 13 },
   messageText: { color: COLORS.text, fontSize: 14, lineHeight: 19 },
   label: { color: COLORS.text, fontWeight: '700', fontSize: 14, marginBottom: 8 },
   item: { paddingVertical: 12, borderBottomColor: COLORS.line, borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between' },
   itemText: { color: COLORS.text, fontSize: 14 },
-  arrow: { color: COLORS.accent, fontSize: 13 },
+  arrow: { color: COLORS.accentText, fontSize: 13 },
   blockOutline: { borderColor: COLORS.error, borderWidth: 1, marginTop: 20, padding: 12, alignItems: 'center', borderRadius: 12 },
   blockButton: { backgroundColor: COLORS.errorSurface, borderWidth: 1, borderColor: COLORS.error, padding: 12, alignItems: 'center', borderRadius: 12 },
   blockText: { color: COLORS.error, fontSize: 14, fontWeight: '700' },
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   cancelText: { color: COLORS.subtext, fontSize: 14 },
   blockedRow: { paddingVertical: 12, borderBottomColor: COLORS.line, borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   blockedName: { color: COLORS.text, flex: 1, marginRight: 12, fontSize: 14 },
-  unblockButton: { padding: 9, borderRadius: 9, borderWidth: 1, borderColor: COLORS.accent },
-  unblockText: { color: COLORS.accent, fontSize: 13, fontWeight: '700' },
+  unblockButton: { padding: 9, borderRadius: 9, borderWidth: 1, borderColor: COLORS.accentText },
+  unblockText: { color: COLORS.accentText, fontSize: 13, fontWeight: '700' },
   error: { color: COLORS.error, fontSize: 12, lineHeight: 18, marginTop: 8 },
-});
+}));
